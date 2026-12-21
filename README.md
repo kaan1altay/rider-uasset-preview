@@ -33,7 +33,7 @@ The prototype has been built and tested with:
 - Unreal Engine **5.8.4**, with a working Windows C++ build toolchain.
 - PowerShell **7** (`pwsh`). The build scripts use APIs unavailable in Windows PowerShell 5.1.
 
-The Rider plugin declares build **253 through 262.*** compatibility (Rider 2025.3–2026.2). See [compatibility and IDE upgrades](docs/COMPATIBILITY.md) for verified builds and upgrade instructions. Other Unreal versions and operating systems have not been validated.
+The Rider plugin declares build **253 and later** with no upper bound; it is verified on Rider 2025.3, 2026.2 and 2026.3. See [compatibility and IDE upgrades](docs/COMPATIBILITY.md) for verified builds and upgrade instructions. Other Unreal versions and operating systems have not been validated.
 
 ## Build from source
 

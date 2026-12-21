@@ -130,12 +130,18 @@ try {
     if ($Version -ne 'latest' -and $manifest.version -ne $Version.TrimStart('v')) { throw 'Requested version differs from manifest.' }
     if ($installRider) {
         $minimumBuild = [string]$manifest.riderSinceBuild
-        $maximumBuild = [string]$manifest.riderUntilBuild
-        if ($minimumBuild -notmatch '^\d{3}$' -or $maximumBuild -notmatch '^\d{3}\.\*$' -or
-            [int]$minimumBuild -gt [int]$maximumBuild.Split('.')[0]) { throw 'Invalid Rider compatibility range in release manifest.' }
+        # riderUntilBuild is absent for open-ended releases; strict mode forbids reading a missing property.
+        $manifestUntil = $manifest.PSObject.Properties['riderUntilBuild']
+        $maximumBuild = if ($manifestUntil) { [string]$manifestUntil.Value } else { '' }
+        # An absent upper bound means every later Rider build is accepted.
+        $hasMaximum = ![string]::IsNullOrEmpty($maximumBuild)
+        if ($minimumBuild -notmatch '^\d{3,}$' -or
+            ($hasMaximum -and ($maximumBuild -notmatch '^\d{3,}\.\*$' -or [int]$minimumBuild -gt [int]$maximumBuild.Split('.')[0]))) {
+            throw 'Invalid Rider compatibility range in release manifest.'
+        }
         $branch = ([string]$product.buildNumber).Split('.')[0]
-        if ($branch -notmatch '^\d{3}$' -or [int]$branch -lt [int]$minimumBuild -or
-            [int]$branch -gt [int]$maximumBuild.Split('.')[0]) {
+        if ($branch -notmatch '^\d{3,}$' -or [int]$branch -lt [int]$minimumBuild -or
+            ($hasMaximum -and [int]$branch -gt [int]$maximumBuild.Split('.')[0])) {
             throw "Rider build $($product.buildNumber) is outside this release range $minimumBuild to $maximumBuild."
         }
     }
@@ -168,8 +174,9 @@ try {
                 $reader = [IO.StreamReader]::new($jar.GetEntry('META-INF/plugin.xml').Open())
                 try { $plugin = [xml]$reader.ReadToEnd() } finally { $reader.Dispose() }
                 if ($plugin.'idea-plugin'.id -ne $manifest.pluginId -or $plugin.'idea-plugin'.version -ne $manifest.version) { throw 'Rider archive identity/version mismatch.' }
-                if ($plugin.'idea-plugin'.'idea-version'.'since-build' -ne $manifest.riderSinceBuild -or
-                    $plugin.'idea-plugin'.'idea-version'.'until-build' -ne $manifest.riderUntilBuild) { throw 'Rider archive compatibility range differs from manifest.' }
+                $archiveUntil = $plugin.'idea-plugin'.'idea-version'.PSObject.Properties['until-build']
+                if ([string]$plugin.'idea-plugin'.'idea-version'.'since-build' -ne [string]$manifest.riderSinceBuild -or
+                    $(if ($archiveUntil) { [string]$archiveUntil.Value } else { '' }) -ne $maximumBuild) { throw 'Rider archive compatibility range differs from manifest.' }
             } finally { $jar.Dispose() }
             $target = $riderTarget
         } else {

@@ -6,6 +6,12 @@ Rider checks the `since-build` and `until-build` bounds inside the installed plu
 
 Version 0.2.1 declares `253` through `262.*`. It keeps Java 21 bytecode and is built against the older supported platform. The installer reads those bounds from the release manifest and requires an exact match with the ZIP's plugin descriptor. Builds below 253 or above 262 remain rejected.
 
+## Open-ended range since 0.3.1
+
+Version 0.3.0 still declared `until-build="262.*"`, so Rider 2026.3 (build 263) disabled it as incompatible at startup. Version 0.3.1 declares only `since-build="253"` and no upper bound. Rider then loads the plugin on every later build instead of disabling it for being newer, and the installer, release manifest and `updatePlugins.xml` accept any later build.
+
+An open range removes the version-number block; it cannot promise that a future IDE keeps every API the plugin calls. 0.3.1 was compiled and tested against Rider 2026.3.0.2 (263.7307.355) and passes JetBrains Plugin Verifier 1.411 as **Compatible** on 263 and 262.11879.119. The only API that moved in 2026.3 was `DiffVcsDataKeys`, which now ships in the bundled VCS plugin; the plugin reaches it through its existing `com.intellij.modules.vcs` dependency and the class name is unchanged. Re-run the verifier against each new Rider before relying on it.
+
 ## Updating from 0.2.0
 
 For map and Widget Blueprint support in 0.3.0, update **both** the Rider plugin and the Unreal companion. The 0.2.x companion does not implement these previews. The Rider build range remains 253–262.*.

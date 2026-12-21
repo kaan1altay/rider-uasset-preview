@@ -66,7 +66,6 @@ $manifest = [ordered]@{
     repository = $Repository
     pluginId = [string]$riderMetadata.'idea-plugin'.id
     riderSinceBuild = [string]$riderMetadata.'idea-plugin'.'idea-version'.'since-build'
-    riderUntilBuild = [string]$riderMetadata.'idea-plugin'.'idea-version'.'until-build'
     unreal = "$($engineVersion.MajorVersion).$($engineVersion.MinorVersion).$($engineVersion.PatchVersion)"
     unrealBuildId = [string]$modules.BuildId
     platform = 'Win64'
@@ -78,6 +77,8 @@ $manifest = [ordered]@{
         [ordered]@{ kind=$_.kind; name=$_.name; sha256=(Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash; bytes=(Get-Item -LiteralPath $path).Length }
     }
 }
+$untilBuild = [string]$riderMetadata.'idea-plugin'.'idea-version'.'until-build'
+if ($untilBuild) { $manifest.riderUntilBuild = $untilBuild }
 $manifest | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $taskRoot 'dist\release-manifest.json') -Encoding utf8
 Write-Output "Verified source matches compiled package. Release: $archive"
 Write-Output 'PDB debugging symbols remain in the full compiled package; the install ZIP includes DLL, module manifest and source.'

@@ -133,12 +133,8 @@ try {
     @{productCode='RD'; buildNumber='252.1'; dataDirectoryName='Rider2025.2'} | ConvertTo-Json |
         Set-Content -LiteralPath (Join-Path $fakeRider 'product-info.json')
     Expect-DistributionFailure { & $installer @installArguments -RiderOnly } 'outside this release range'
-    foreach($futureBuild in @('263.1','999.1')) {
-        @{productCode='RD'; buildNumber=$futureBuild; dataDirectoryName='RiderFuture'} | ConvertTo-Json |
-            Set-Content -LiteralPath (Join-Path $fakeRider 'product-info.json')
-        Expect-DistributionFailure { & $installer @installArguments -RiderOnly } 'outside this release range'
-    }
-    foreach($supportedBuild in @('261.1','262.11879.119')) {
+    # No upper bound is declared: current and future Rider builds must be accepted.
+    foreach($supportedBuild in @('261.1','262.11879.119','263.7307.355','264.1','999.1','1001.1')) {
         @{productCode='RD'; buildNumber=$supportedBuild; dataDirectoryName='Rider2026.2'} | ConvertTo-Json |
             Set-Content -LiteralPath (Join-Path $fakeRider 'product-info.json')
         & $installer @installArguments -RiderOnly | Out-Null

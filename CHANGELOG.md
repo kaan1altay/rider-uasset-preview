@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.1 — Rider 2026.3 and later (2026-12-21)
+
+- Fixed Rider 2026.3 disabling the plugin as incompatible: removed the `until-build` upper bound, so new Rider builds load it instead of rejecting it.
+- Verified against Rider 2026.3.0.2 (263): compiles, Java suites pass, Plugin Verifier reports Compatible (also on 262).
+- The installer, release manifest and `updatePlugins.xml` accept builds with no upper bound, including future four-digit builds; `Build-Rider.ps1` finds the VCS API wherever the IDE bundles it.
+- Unreal companion unchanged apart from the version number.
+
 ## 0.3.0 — Maps and widget designs (2026-11-07)
 
 - Added `.umap` editor tabs and native two-way VCS diffs, saved persistent-level mesh previews, actor/component hierarchy and Details.

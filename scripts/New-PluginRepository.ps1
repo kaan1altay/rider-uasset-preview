@@ -27,7 +27,9 @@ try {
     $writer.WriteAttributeString('version', $version)
     $writer.WriteStartElement('idea-version')
     $writer.WriteAttributeString('since-build', [string]$plugin.'idea-version'.'since-build')
-    $writer.WriteAttributeString('until-build', [string]$plugin.'idea-version'.'until-build')
+    # No until-build means "compatible with all later builds"; never invent an upper bound.
+    $untilBuild = [string]$plugin.'idea-version'.'until-build'
+    if ($untilBuild) { $writer.WriteAttributeString('until-build', $untilBuild) }
     $writer.WriteEndElement()
     $writer.WriteElementString('name', [string]$plugin.name)
     $writer.WriteEndElement()

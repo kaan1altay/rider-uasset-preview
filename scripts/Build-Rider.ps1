@@ -18,12 +18,15 @@ if (!(Test-Path -LiteralPath $javac)) { throw "No javac in Rider runtime: $Rider
 $product = Get-Content -Raw -LiteralPath (Join-Path $RiderHome 'product-info.json') | ConvertFrom-Json
 $minimumBuild = [string]$pluginMetadata.'idea-plugin'.'idea-version'.'since-build'
 $maximumBuild = [string]$pluginMetadata.'idea-plugin'.'idea-version'.'until-build'
-if ($minimumBuild -notmatch '^\d{3}$' -or $maximumBuild -notmatch '^\d{3}\.\*$') {
+# until-build is intentionally absent so new Rider releases can load the plugin.
+# If one is ever declared, still enforce it here.
+$hasMaximum = ![string]::IsNullOrEmpty($maximumBuild)
+if ($minimumBuild -notmatch '^\d{3,}$' -or ($hasMaximum -and $maximumBuild -notmatch '^\d{3,}\.\*$')) {
     throw 'Expected branch-based Rider build bounds in plugin.xml.'
 }
 $branch = ([string]$product.buildNumber).Split('.')[0]
-if ($product.productCode -ne 'RD' -or $branch -notmatch '^\d{3}$' -or
-    [int]$branch -lt [int]$minimumBuild -or [int]$branch -gt [int]$maximumBuild.Split('.')[0]) {
+if ($product.productCode -ne 'RD' -or $branch -notmatch '^\d{3,}$' -or
+    [int]$branch -lt [int]$minimumBuild -or ($hasMaximum -and [int]$branch -gt [int]$maximumBuild.Split('.')[0])) {
     throw "Rider build $($product.buildNumber) is outside the plugin range $minimumBuild to $maximumBuild."
 }
 New-Item -ItemType Directory -Path $classes -Force | Out-Null
@@ -32,13 +35,18 @@ $classes = Join-Path $buildRoot ('classes-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $classes -Force | Out-Null
 $sources = @(Get-ChildItem -LiteralPath (Join-Path $taskRoot 'rider\src\main\java') -Filter '*.java' -Recurse -File)
 $classpath = (Get-ChildItem -LiteralPath (Join-Path $RiderHome 'lib') -Filter '*.jar' -File | ForEach-Object FullName) -join ';'
-$vcsApi = Join-Path $RiderHome 'lib\modules\intellij.platform.vcs.impl.jar'
-if (!(Test-Path -LiteralPath $vcsApi)) {
-    # Rider 2026.2 moved this module into the top-level library directory.
-    $vcsApi = Join-Path $RiderHome 'lib\intellij.platform.vcs.impl.jar'
+# JetBrains moves platform modules between lib/ and lib/modules/ across releases
+# (2026.2 and 2026.3 both did). Put every module jar on the classpath instead of
+# naming one location; the compiler reports any API that is genuinely gone.
+$modulesDirectory = Join-Path $RiderHome 'lib\modules'
+if (Test-Path -LiteralPath $modulesDirectory) {
+    $classpath += ';' + ((Get-ChildItem -LiteralPath $modulesDirectory -Filter '*.jar' -File | ForEach-Object FullName) -join ';')
 }
-if (!(Test-Path -LiteralPath $vcsApi)) { throw 'The Rider VCS diff API is missing from this installation.' }
-$classpath += ';' + $vcsApi
+# 2026.3 moved the VCS implementation (DiffVcsDataKeys) into the bundled
+# platform-vcs-plugin; the plugin still reaches it through modules.vcs.
+$vcsApi = @(Get-ChildItem -LiteralPath $RiderHome -Recurse -Filter 'intellij.platform.vcs.impl.jar' -File -ErrorAction SilentlyContinue)
+if (!$vcsApi.Count) { throw 'The Rider VCS diff API is missing from this installation.' }
+$classpath += ';' + $vcsApi[0].FullName
 $argumentsFile = Join-Path $buildRoot 'javac.args'
 $compileArguments = @('--release', '21', '-encoding', 'UTF-8', '-Xlint:deprecation', '-classpath', $classpath, '-d', $classes) + @($sources.FullName)
 $argumentText = ($compileArguments | ForEach-Object { '"' + $_.Replace('\', '/').Replace('"', '\"') + '"' }) -join "`n"
